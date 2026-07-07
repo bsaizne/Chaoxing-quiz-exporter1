@@ -15,7 +15,7 @@ chaoxing-quiz-exporter/
 ├── lib/                    # 第三方 JS 库（本地加载，无需 CDN）
 │   ├── docx.umd.js         # docx 库（生成 .docx 文件）
 │   ├── jspdf.umd.min.js    # jsPDF 库（生成 PDF）
-│   └── jspdf.plugin.autotable.min.js  # jsPDF autotable 插件
+│   └── html2canvas.min.js  # html2canvas（HTML 转 Canvas，用于 PDF 中文渲染）
 ├── popup/
 │   ├── popup.html          # 弹窗 UI 结构
 │   ├── popup.css           # 弹窗样式（含开关组件）

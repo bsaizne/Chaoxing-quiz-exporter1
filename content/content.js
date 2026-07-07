@@ -41,15 +41,17 @@
 
   function parseQuestions() {
     const questions = [];
+    const qDivs = document.querySelectorAll('.TiMu .questionLi');
+    // 全局收集所有解析——不依赖任何 DOM 层级关系
+    const allAnalyses = document.querySelectorAll('.analysisDiv .analysis');
 
-    // 只使用最精确的选择器，避免匹配到外层容器
-    const questionDivs = document.querySelectorAll('.TiMu .questionLi');
+    console.log(`[题库导出器] questionLi=${qDivs.length}  analysisDiv.analysis=${allAnalyses.length}`);
 
-    console.log(`[题库导出器] 找到 ${questionDivs.length} 个题目`);
-
-    questionDivs.forEach((qDiv) => {
+    qDivs.forEach((qDiv, idx) => {
       try {
-        const q = parseSingleQuestion(qDiv);
+        // 按索引取解析（页面中 questionLi 和 analysis 一一对应）
+        const analysisDiv = allAnalyses[idx] || null;
+        const q = parseSingleQuestion(qDiv, analysisDiv);
         if (q && q.title) {
           const course = getCourseName();
           const chapter = getChapterName();
@@ -63,7 +65,7 @@
     return questions;
   }
 
-  function parseSingleQuestion(qDiv) {
+  function parseSingleQuestion(qDiv, analysisDiv) {
     // ----- 题型 -----
     let type = 'unknown';
     const typeSpan = qDiv.querySelector('.colorShallow');
@@ -110,10 +112,19 @@
     const keyArea = qDiv.querySelector('.mark_key, .element-invisible-hidden, [class*="rightAnswer"], .answer');
     if (keyArea) {
       const txt = keyArea.textContent;
-      // 必须包含 "正确答案:" 前缀，后面跟纯大写字母组合（如 E、ABCE）
-      const m = txt.match(/正确答案[：:]\s*([A-Zε]{1,10})(?:\s|$|[^A-Zε])/i);
-      if (m) {
-        answer = m[1].toUpperCase();
+      // 匹配 "正确答案:" 后面的内容，可以是字母组合或中文（如 正确/错误/对/错）
+      const labels = ['正确','错误','对','错','√','×'];
+      const labelPattern = labels.join('|');
+      // 先试中文答案
+      const mCN = txt.match(new RegExp(`正确答案[：:]\\s*(${labelPattern})`));
+      if (mCN) {
+        answer = mCN[1];
+      } else {
+        // 再试字母答案（单选/多选）
+        const mLetter = txt.match(/正确答案[：:]\s*([A-Zε]{1,10})(?:\s|$|[^A-Zε])/i);
+        if (mLetter) {
+          answer = mLetter[1].toUpperCase();
+        }
       }
     }
 
@@ -130,6 +141,14 @@
       }
     }
 
+    // ----- 解析 -----
+    let explanation = '';
+    if (analysisDiv) {
+      let raw = analysisDiv.textContent.trim()
+        .replace(/^(?:答案解析?|解析)[：:]\s*/i, '').trim();
+      if (raw) explanation = raw;
+    }
+
     return {
       id: generateId(title),
       type,
@@ -137,6 +156,7 @@
       options,
       answer,
       userAnswer,
+      explanation,
       timestamp: Date.now()
     };
   }

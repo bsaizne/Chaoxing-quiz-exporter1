@@ -38,10 +38,11 @@ async function addQuestions(newQuestions) {
       existingIds.add(id);
       added++;
     } else {
-      // 如果已存在但用户答案不同，更新用户答案
+      // 如果已存在，更新用户答案和解析
       const idx = existing.findIndex((e) => e.id === id);
-      if (idx !== -1 && q.userAnswer && !existing[idx].userAnswer) {
-        existing[idx].userAnswer = q.userAnswer;
+      if (idx !== -1) {
+        if (q.userAnswer) existing[idx].userAnswer = q.userAnswer;
+        if (q.explanation) existing[idx].explanation = q.explanation;
       }
     }
   }

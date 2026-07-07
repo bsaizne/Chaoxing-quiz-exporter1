@@ -92,6 +92,10 @@ function renderQuestions(questions, keyword) {
     if (q.userAnswer && showLabel) {
       html += `<div class="question-user-answer">✎ ${highlightText(q.userAnswer, currentKeyword)}</div>`;
     }
+    // 解析
+    if (showAns && q.explanation) {
+      html += `<div class="question-explanation">💡 ${highlightText(q.explanation, currentKeyword)}</div>`;
+    }
 
     // 元信息
     html += `<div class="question-meta">`;
@@ -285,6 +289,10 @@ function formatExportText(questions) {
         lines.push(`       ── 我选择的选项: ${q.userAnswer}`);
         lines.push('');
       }
+      if (q.explanation) {
+        lines.push(`       ── 解析: ${q.explanation}`);
+        lines.push('');
+      }
       lines.push(`       · · · · · · · · · · · · · · · ·`);
       lines.push('');
     });
@@ -407,6 +415,15 @@ function exportDOCX(questions) {
           })
         );
       }
+      if (q.explanation) {
+        children.push(
+          new docx.Paragraph({
+            text: `解析: ${q.explanation}`,
+            spacing: { before: 80, after: 40 },
+            indent: { left: 400 }
+          })
+        );
+      }
 
       children.push(
         new docx.Paragraph({
@@ -461,103 +478,115 @@ function exportDOCX(questions) {
 
 function exportPDF(questions) {
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF('p', 'mm', 'a4');
-  const pageW = doc.internal.pageSize.getWidth();
-  const now = new Date();
-  const dateStr = now.toISOString().slice(0, 10);
+  const dateStr = new Date().toISOString().slice(0, 10);
 
-  // 封面
-  doc.setFontSize(20);
-  doc.text('学习通题库导出', pageW / 2, 30, { align: 'center' });
-  doc.setFontSize(12);
-  doc.text(`导出时间: ${now.toLocaleString()}`, pageW / 2, 42, { align: 'center' });
-  doc.text(`题目总数: ${questions.length} 题`, pageW / 2, 50, { align: 'center' });
-
+  // Build HTML content for rendering
   const groups = groupByCourseChapter(questions);
-  let yPos = 65;
+  let html = `
+    <div style="font-family: 'Microsoft YaHei', '微软雅黑', 'PingFang SC', 'Noto Sans SC', sans-serif; padding: 20px; color: #333; line-height: 1.6;">
+      <h1 style="text-align: center; font-size: 24px; margin-bottom: 8px;">学习通题库导出</h1>
+      <p style="text-align: center; color: #666; font-size: 14px; margin-bottom: 24px;">
+        导出时间: ${new Date().toLocaleString()} &nbsp;&nbsp; 题目总数: ${questions.length} 题
+      </p>
+  `;
+
   let globalIdx = 0;
 
   for (const [group, qs] of Object.entries(groups)) {
-    // 检查是否需要新页
-    if (yPos > 250) { doc.addPage(); yPos = 20; }
-
-    doc.setFontSize(14);
-    doc.setFont(undefined, 'bold');
-    doc.text(group, 14, yPos);
-    yPos += 7;
-    doc.setFontSize(10);
-    doc.setFont(undefined, 'italic');
-    doc.text(`${qs.length} 道题`, 14, yPos);
-    yPos += 8;
-    doc.setFont(undefined, 'normal');
+    html += `<h2 style="font-size: 18px; margin-top: 24px; margin-bottom: 4px; color: #2563eb;">${group}</h2>`;
+    html += `<p style="font-size: 13px; color: #888; margin-bottom: 12px;">${qs.length} 道题</p>`;
 
     qs.forEach((q) => {
       globalIdx++;
       const tag = TYPE_TAGS[q.type] || '[未知]';
-
-      // 检查换页
-      if (yPos > 265) { doc.addPage(); yPos = 20; }
-
-      doc.setFontSize(11);
-      doc.setFont(undefined, 'bold');
-      const titleText = `${globalIdx}. ${tag} ${q.title}`;
-      const titleLines = doc.splitTextToSize(titleText, pageW - 28);
-      doc.text(titleLines, 14, yPos);
-      yPos += titleLines.length * 5 + 3;
+      html += `
+        <div style="margin-bottom: 12px; padding: 10px; border: 1px solid #e5e7eb; border-radius: 6px;">
+          <p style="font-weight: bold; margin: 0 0 4px 0; font-size: 15px;">${globalIdx}. ${tag} ${q.title}</p>
+      `;
 
       if (q.options && q.options.length > 0) {
-        doc.setFontSize(10);
-        doc.setFont(undefined, 'normal');
+        html += `<ul style="margin: 4px 0; padding-left: 24px; font-size: 14px;">`;
         q.options.forEach((opt) => {
-          if (yPos > 270) { doc.addPage(); yPos = 20; }
-          const optLines = doc.splitTextToSize(`    ${opt}`, pageW - 30);
-          doc.text(optLines, 18, yPos);
-          yPos += optLines.length * 4.5;
+          html += `<li style="margin: 2px 0;">${opt}</li>`;
         });
-        yPos += 2;
+        html += `</ul>`;
       }
 
       if (q.answer) {
-        if (yPos > 270) { doc.addPage(); yPos = 20; }
-        doc.setFontSize(10);
-        doc.setTextColor(5, 150, 105);
-        doc.text(`答案: ${q.answer}`, 18, yPos);
-        doc.setTextColor(0, 0, 0);
-        yPos += 5;
+        html += `<p style="color: #059669; font-size: 14px; margin: 4px 0;">答案: ${q.answer}</p>`;
       }
       if (q.userAnswer) {
-        if (yPos > 270) { doc.addPage(); yPos = 20; }
-        doc.setFontSize(10);
-        doc.setTextColor(217, 119, 6);
-        doc.text(`我选择的选项: ${q.userAnswer}`, 18, yPos);
-        doc.setTextColor(0, 0, 0);
-        yPos += 5;
+        html += `<p style="color: #d97706; font-size: 14px; margin: 4px 0;">我选择的选项: ${q.userAnswer}</p>`;
+      }
+      if (q.explanation) {
+        html += `<p style="color: #6b7280; font-size: 14px; margin: 4px 0;">解析: ${q.explanation}</p>`;
       }
 
-      yPos += 3;
+      html += `</div>`;
     });
   }
 
-  // 统计页
-  doc.addPage();
-  doc.setFontSize(16);
-  doc.setFont(undefined, 'bold');
-  doc.text('统计汇总', pageW / 2, 30, { align: 'center' });
-  doc.setFontSize(12);
-  doc.setFont(undefined, 'normal');
+  // 统计
+  html += `<h2 style="font-size: 18px; margin-top: 24px; color: #2563eb;">统计汇总</h2>`;
+  html += `<table style="width: 100%; border-collapse: collapse; font-size: 14px;">`;
   const typeCount = {};
   for (const q of questions) {
     typeCount[q.type] = (typeCount[q.type] || 0) + 1;
   }
-  let sy = 45;
   for (const [type, count] of Object.entries(typeCount)) {
-    doc.text(`${TYPE_LABELS[type] || type}: ${count} 题`, 30, sy);
-    sy += 9;
+    html += `<tr><td style="padding: 4px 8px;">${TYPE_LABELS[type] || type}</td><td style="padding: 4px 8px;">${count} 题</td></tr>`;
   }
-  doc.setFont(undefined, 'bold');
-  doc.text(`合计: ${questions.length} 题`, 30, sy + 5);
+  html += `<tr style="font-weight: bold;"><td style="padding: 4px 8px;">合计</td><td style="padding: 4px 8px;">${questions.length} 题</td></tr>`;
+  html += `</table></div>`;
 
-  doc.save(`题库导出_${dateStr}.pdf`);
+  // Render to canvas then PDF
+  const container = document.createElement('div');
+  container.style.position = 'absolute';
+  container.style.left = '-9999px';
+  container.style.top = '0';
+  container.style.width = '800px';  // A4 width at 96dpi ~ 794px, use 800px
+  container.innerHTML = html;
+  document.body.appendChild(container);
+
+  html2canvas(container, {
+    scale: 2,             // 2x for good resolution
+    useCORS: true,
+    logging: false,
+    width: 800,
+    windowWidth: 800
+  }).then((canvas) => {
+    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const pdfW = pdf.internal.pageSize.getWidth();
+    const pdfH = pdf.internal.pageSize.getHeight();
+
+    // Calculate how many pages we need
+    const imgProps = pdf.getImageProperties(imgData);
+    const imgW = imgProps.width;
+    const imgH = imgProps.height;
+    const ratio = pdfW / imgW;
+    let totalHeight = imgH * ratio;
+    let remaining = totalHeight;
+    let srcY = 0;
+
+    while (remaining > 0) {
+      const pageH = pdfH - 20; // margins
+      if (srcY > 0) pdf.addPage();
+
+      // Add the image, cropping from srcY
+      pdf.addImage(imgData, 'JPEG', 0, -(srcY * ratio / pdfW * pdfW) + 10, pdfW, totalHeight, undefined, 'FAST');
+
+      srcY += pageH / ratio;
+      remaining -= pageH;
+    }
+
+    pdf.save(`题库导出_${dateStr}.pdf`);
+    document.body.removeChild(container);
+  }).catch((err) => {
+    console.error('PDF 导出失败:', err);
+    alert('PDF 导出失败，请重试');
+    document.body.removeChild(container);
+  });
 }
 
 // ========== 导出按钮 ==========
@@ -618,5 +647,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       const { questions } = await sendMessage({ type: 'SEARCH_QUESTIONS', keyword: initKeyword });
       renderQuestions(questions, initKeyword);
     } catch (e) { /* ignore */ }
+  }
+
+  // GitHub 链接点击
+  const githubLink = document.getElementById('githubLink');
+  if (githubLink) {
+    githubLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      chrome.tabs.create({ url: 'https://github.com/xxx/xuextonext' });
+    });
   }
 });
