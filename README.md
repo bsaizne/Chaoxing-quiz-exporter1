@@ -1,4 +1,4 @@
-# 学课通题库导出器 (Chaoxing Quiz Exporter)
+# 学习通题库导出器 (Chaoxing Quiz Exporter)
 
 一个 Chrome / Edge Manifest V3 浏览器插件，从超星学习通（`chaoxing.com` / `xueyinonline.com`）作业页面自动抓取题库，支持关键词搜索和多格式导出。
 
